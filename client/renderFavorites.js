@@ -101,6 +101,7 @@ const renderFavorites = (favorites) => {
 						display_name_index: favorite.parent_reply_display_name_index,
 						user_slug: favorite.parent_reply_user_slug,
 						profile_picture_uuid: favorite.parent_reply_profile_picture_uuid,
+						create_date: favorite.parent_reply_create_date,
 						body: favorite.parent_reply_body,
 						note: favorite.parent_reply_note,
 						reply_id: "parent_" + favorite.id, // Give it a unique ID

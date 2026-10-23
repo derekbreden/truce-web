@@ -122,6 +122,7 @@ module.exports = async (req, res) => {
         pt.title AS parent_post_title,
         pt.slug AS parent_post_slug,
         pc.reply_id AS parent_reply_id,
+        pc.create_date AS parent_reply_create_date,
         pc.body AS parent_reply_body,
         pc.note AS parent_reply_note,
         pcu.display_name AS parent_reply_display_name,

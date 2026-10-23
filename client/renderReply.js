@@ -33,12 +33,14 @@ const renderReply = (reply) => {
 		`
 		reply[flex-column]
 			h3
-				author[slug=$1]
-					profile-picture
-						profile-image
-							$2
-					span $3
-					$4
+				author-details
+					author[slug=$1]
+						profile-picture
+							profile-image
+								$2
+						span $3
+						$4
+					$8
 				icon[more]
 			$5
 			$6
@@ -104,6 +106,7 @@ const renderReply = (reply) => {
 					reply.favorite_count,
 				],
 			),
+			renderDate(reply.create_date),
 		],
 	)
 	if (!trimmed) {
