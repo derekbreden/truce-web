@@ -52,14 +52,16 @@ const renderPost = (post) => {
 			$(
 				`
 				author-topics
-					author[slug=$1]
-						profile-picture
-							profile-image
-								$2
-						by[muted] by
-						name
-							span[muted] $3
-							$4
+					author-details
+						author[slug=$1]
+							profile-picture
+								profile-image
+									$2
+							by[muted] by
+							name
+								span[muted] $3
+								$4
+						$6
 					topics[muted]
 						$5
 				`,
@@ -101,6 +103,7 @@ const renderPost = (post) => {
 								],
 							),
 						),
+					renderDate(post.create_date),
 				],
 			),
 			post.note
