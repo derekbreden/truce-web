@@ -45,12 +45,55 @@ h3 {
   align-items: center;
 }
 
+/* ================================
+   AUTHOR & DATE
+   ================================ */
+author-details {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-2xs);
+  min-width: 0;
+  min-height: var(--profile-sm);
+  max-width: 100%;
+  padding-left: calc(var(--profile-sm) + var(--space-sm));
+}
+
+author-details author {
+  min-width: 0;
+}
+
+author-details author>profile-picture {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  transform: translateY(-50%);
+}
+
+author-details author icon {
+  flex-shrink: 0;
+}
+
+author-details time {
+  opacity: .65;
+  font-size: var(--font-size-sm);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
 /* Reply-specific styling */
 reply h3 author {
   display: flex;
   gap: var(--space-sm);
   align-items: center;
   font-weight: 700;
+}
+
+reply h3 author>span {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 reply h3+p {

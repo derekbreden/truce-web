@@ -5,24 +5,8 @@ replies[thread] {
   margin-top: var(--space-md);
 }
 
-/* ================================
-   REPLY AUTHOR & DATE
-   ================================ */
 reply h3 {
   align-items: flex-start;
-}
-
-reply author-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-
-reply h3 time {
-  margin-left: var(--reply-indent);
-  opacity: .65;
-  font-size: var(--font-size-sm);
-  font-weight: 400;
 }
 
 /* ================================

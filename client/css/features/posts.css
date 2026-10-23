@@ -25,21 +25,10 @@ post author-topics {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: var(--space-sm) var(--space-md);
   margin: var(--space-sm) 0 0 0;
   font-size: var(--font-size-sm);
-}
-
-post author-details {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-}
-
-post author-details time {
-  margin-left: calc(var(--profile-sm) + var(--space-2xs) + 2px);
-  opacity: .65;
 }
 
 post author-topics author {
@@ -48,26 +37,24 @@ post author-topics author {
   gap: var(--space-2xs);
 }
 
-post author-topics author by {
-  margin-left: 2px;
-}
-
 post author-topics author name {
   display: flex;
   align-items: center;
   gap: var(--space-2xs);
+  min-width: 0;
 }
 
 post author-topics author name span {
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 post author-topics topics {
   display: flex;
   flex-wrap: wrap;
-  justify-content: flex-end;
+  justify-content: flex-start;
   align-items: center;
-  gap: var(--space-sm);
+  gap: var(--space-xs) var(--space-sm);
 }
 
 post author-topics topics topic {
