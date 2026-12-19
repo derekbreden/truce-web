@@ -207,13 +207,20 @@ const showMenu = () => {
 		})
 		$menu.$("menu").appendChild($sign_in)
 	}
-	$menu.$("menu").appendChild(
+	$menu.$("menu").append(
 		$(
 			`
 			p[notice][center]
 				span Email us at
 				a[href="mailto:derek@truce.net"] derek@truce.net
 				span to provide feedback or report inappropriate activity.
+			`,
+		),
+		$(
+			`
+			p[notice][center]
+				span Made by
+				a[href="https://derekbreden.com/"] Derek Bredensteiner
 			`,
 		),
 	)

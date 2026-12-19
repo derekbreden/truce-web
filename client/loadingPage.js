@@ -156,6 +156,9 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 						span Email us at
 						a[href="mailto:derek@truce.net"] derek@truce.net
 						span to provide feedback or report inappropriate activity.
+					p[notice][center]
+						span Made by
+						a[href="https://derekbreden.com/"] Derek Bredensteiner
 				`,
 			),
 		)
