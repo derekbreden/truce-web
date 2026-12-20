@@ -33,6 +33,7 @@ const parsePath = () => {
 state.path = parsePath()
 if (
 	state.path !== "/"
+	&& state.path !== "/terms"
 	&& state.path !== "/privacy"
 	&& !localStorage.getItem(`${window.local_storage_key}:agreed`)
 ) {
@@ -59,10 +60,12 @@ if (state.path === "/") {
 	}
 }
 
-// New path for /topic/ is same as /topics
+// New path for /topic/ is same as /topics, and /terms shares /
 let new_path_parsed = state.path
 if (state.path.startsWith("/topic/")) {
 	new_path_parsed = "/topics"
+} else if (state.path === "/terms") {
+	new_path_parsed = "/"
 }
 
 const dot_index = Math.max(path_sequence.indexOf(new_path_parsed) - 1, 0)

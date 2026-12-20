@@ -1,6 +1,7 @@
 const goToPath = (new_path, skip_state, clicked_back) => {
 	if (
 		new_path !== "/"
+		&& new_path !== "/terms"
 		&& new_path !== "/privacy"
 		&& !localStorage.getItem(`${window.local_storage_key}:agreed`)
 	) {
@@ -31,10 +32,12 @@ const goToPath = (new_path, skip_state, clicked_back) => {
 			).scrollTop
 		}
 
-		// New path for /topic/ is same as /topics
+		// New path for /topic/ is same as /topics, and /terms shares /
 		let new_path_parsed = new_path
 		if (new_path.startsWith("/topic/")) {
 			new_path_parsed = "/topics"
+		} else if (new_path === "/terms") {
+			new_path_parsed = "/"
 		}
 
 		// Slide from left to right as if clicking back in several more scenarios

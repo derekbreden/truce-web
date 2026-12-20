@@ -217,7 +217,11 @@ const renderReplies = (replies) => {
 			.$(":scope > reply-wrapper")
 			.after(state.active_add_new_reply)
 	}
-	if (state.path === "/" || state.path === "/privacy") {
+	if (
+		state.path === "/"
+		|| state.path === "/terms"
+		|| state.path === "/privacy"
+	) {
 		$("reply-wrapper")?.forEach(
 			($reply_wrapper) => ($reply_wrapper.style.display = "none"),
 		)

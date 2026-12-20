@@ -47,8 +47,8 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 	// Render Back Button
 	renderBack()
 
-	// Welcome page
-	if (state.path === "/") {
+	// Welcome / Terms page
+	if (state.path === "/" || state.path === "/terms") {
 		$("main-content-wrapper[active] main-content").replaceChildren(
 			$(
 				`

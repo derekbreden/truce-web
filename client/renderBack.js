@@ -30,7 +30,7 @@ const renderBack = () => {
 						? "Reply thread"
 						: previous_path?.startsWith("/post/")
 							? state.cache[previous_path].posts[0].title
-							: previous_path === "/"
+							: previous_path === "/" || previous_path === "/terms"
 								? "Terms and conditions"
 								: previous_path === "/notifications"
 									? "Notifications"

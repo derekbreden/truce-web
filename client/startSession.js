@@ -18,7 +18,11 @@ fetch = function (url, options) {
 const startSession = (was_same_path) => {
 	// If cache available, render from that first
 	if (state.cache[state.path]) {
-		if (state.path !== "/" && state.path !== "/privacy") {
+		if (
+			state.path !== "/"
+			&& state.path !== "/terms"
+			&& state.path !== "/privacy"
+		) {
 			renderPage(state.cache[state.path])
 		}
 
@@ -42,7 +46,11 @@ const startSession = (was_same_path) => {
 		} else {
 			getMoreRecent()
 		}
-		if (state.path !== "/" && state.path !== "/privacy") {
+		if (
+			state.path !== "/"
+			&& state.path !== "/terms"
+			&& state.path !== "/privacy"
+		) {
 			return
 		}
 	}
@@ -99,7 +107,11 @@ const startSession = (was_same_path) => {
 			}
 			if (data.path) {
 				state.cache[data.path] = data
-				if (state.path !== "/" && state.path !== "/privacy") {
+				if (
+					state.path !== "/"
+					&& state.path !== "/terms"
+					&& state.path !== "/privacy"
+				) {
 					renderPage(data)
 				}
 			}
@@ -123,6 +135,7 @@ const getMoreRecent = () => {
 	// Skip for introduction
 	if (
 		state.path === "/"
+		|| state.path === "/terms"
 		|| state.path === "/privacy"
 		|| state.path === "/settings"
 		|| state.path === "/topics"
