@@ -132,17 +132,19 @@ const lines = (join) => {
 }
 
 // The time is there so that Gmail gives each press a conversation of its own. It folds
-// messages with the same sender and subject together.
+// messages with the same sender and subject together. "Join on truce.net" read like an
+// invitation, and Gmail filed it under Promotions.
 const subject = (unsent, count, last_create_date) => {
 	const last_time = time(last_create_date)
 	if (count > 1) {
-		return `${count.toLocaleString("en-US")} joins on truce.net, the last at ${last_time}`
+		return `Join was pressed ${count.toLocaleString("en-US")} times, the last at ${last_time}`
 	}
 	const join = unsent[0]
-	const where = join.app
-		? `in the ${join.app}`
-		: join.place.split(", ").slice(0, 2).join(", ")
-	return `Join on truce.net: ${where ? `${where}, ` : ""}${last_time}`
+	if (join.app) {
+		return `Someone pressed Join in the ${join.app}, ${last_time}`
+	}
+	const town = join.place.split(", ").slice(0, 2).join(", ")
+	return `Someone pressed Join${town ? `: ${town}` : ""}, ${last_time}`
 }
 
 module.exports = {

@@ -45,7 +45,7 @@ const tests = {
 		assertEquals("User A's Post", $("post:nth-child(1) h2").textContent.trim(), "Should see the posts after joining")
 		assertEquals(1, global.test_join_emails_sent.length, "Should send one email for one press")
 		assertEquals(
-			"Join on truce.net: Lincoln, Nebraska, 7:00 PM",
+			"Someone pressed Join: Lincoln, Nebraska, 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should name the place and the time",
 		)
@@ -91,7 +91,7 @@ const tests = {
 		await new Promise((resolve) => setTimeout(resolve, 50))
 
 		assertEquals(
-			"Join on truce.net: in the iPhone app, 7:00 PM",
+			"Someone pressed Join in the iPhone app, 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should name the iPhone app",
 		)
@@ -122,7 +122,7 @@ const tests = {
 		await new Promise((resolve) => setTimeout(resolve, 50))
 
 		assertEquals(
-			"Join on truce.net: in the Android app, 7:00 PM",
+			"Someone pressed Join in the Android app, 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should name the Android app",
 		)
@@ -154,7 +154,7 @@ const tests = {
 		await new Promise((resolve) => setTimeout(resolve, 50))
 
 		assertEquals(
-			"Join on truce.net: 7:00 PM",
+			"Someone pressed Join, 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should give the time alone when the place is not known",
 		)
@@ -201,7 +201,7 @@ const tests = {
 
 		assertEquals(1, global.test_join_emails_sent.length, "Should send the waiting press with the new one")
 		assertEquals(
-			"2 joins on truce.net, the last at 7:00 PM",
+			"Join was pressed 2 times, the last at 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should count the presses",
 		)
@@ -243,7 +243,7 @@ const tests = {
 
 		assertEquals(1, global.test_join_emails_sent.length, "Should send one email for all that were waiting")
 		assertEquals(
-			"61 joins on truce.net, the last at 7:00 PM",
+			"Join was pressed 61 times, the last at 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"Subject should count every press",
 		)
@@ -265,7 +265,7 @@ const tests = {
 		await new Promise((resolve) => setTimeout(resolve, 50))
 
 		assertEquals(
-			"Join on truce.net: 7:00 PM",
+			"Someone pressed Join, 7:00 PM",
 			global.test_join_emails_sent[0].subject,
 			"The next press should get an email of its own",
 		)
