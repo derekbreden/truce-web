@@ -7,6 +7,7 @@ npm-debug.log
 tests
 migration
 docs
+mail
 *.md
 .DS_Store
 eslint.config.*

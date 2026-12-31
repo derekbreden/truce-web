@@ -1,0 +1,20 @@
+# Sends the "Join the Discussion" e-mail for truce.net through Cloudflare Email Sending.
+# It writes to one address only. That address and the password the truce.net server must
+# give are kept as secrets (MAIL_TO and MAIL_SECRET), so neither is in this repository.
+#
+#   npx wrangler deploy
+#   npx wrangler secret put MAIL_TO
+#   npx wrangler secret put MAIL_SECRET
+#
+# The domain of MAIL_FROM has to be onboarded for Email Sending in the Cloudflare dashboard,
+# and MAIL_TO has to be a verified destination address there.
+name = "truce-mail"
+main = "src/index.mjs"
+compatibility_date = "2026-01-01"
+workers_dev = true
+
+[[send_email]]
+name = "EMAIL"
+
+[vars]
+MAIL_FROM = "truce@derekbreden.com"

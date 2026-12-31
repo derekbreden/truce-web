@@ -12,8 +12,13 @@ const setupTestEnvironment = async (options) => {
 	options.url = options.url || "http://localhost"
 	
 	// Initialize SQLite test database first
-	const { createTestDatabase } = require("./testSqliteSetup.js")
+	const { createTestDatabase, executeQuery } = require("./testSqliteSetup.js")
 	await createTestDatabase()
+
+	// Execute any statements passed in before the page loads, so its first request sees every row
+	for (const [sql, params] of options.sql_statements_to_execute || []) {
+		await executeQuery(sql, params)
+	}
 
 	// Index path and content
 	const indexPath = path.resolve(__dirname, "../index.html")
@@ -308,10 +313,53 @@ const setupTestEnvironment = async (options) => {
 					id: s3Path
 				}
 				
-				// Use SQLite instead of mocks (already initialized)
-				const { executeQuery } = require("./testSqliteSetup.js")
-				
-				// Mock the pool module to use SQLite
+				// Mock mmdb-lib, which reads the DB-IP files that say where an address is.
+				// tests/data/geo holds two stand-in files so that nothing is downloaded.
+				const mmdbPath = require.resolve("mmdb-lib")
+				process.env.GEO_DIR = path.resolve(__dirname, "data/geo")
+				require.cache[mmdbPath] = {
+					exports: {
+						Reader: class MockReader {
+							constructor(file) {
+								this.kind = file.toString().trim()
+							}
+							get(address) {
+								if (address !== "203.0.113.7") {
+									return null
+								}
+								if (this.kind === "city") {
+									return {
+										city: { names: { en: "Lincoln" } },
+										subdivisions: [{ names: { en: "Nebraska" } }],
+										country: { iso_code: "US" }
+									}
+								}
+								return { autonomous_system_organization: "Example Fiber" }
+							}
+						}
+					},
+					loaded: true,
+					id: mmdbPath
+				}
+
+				// Mock the mail Worker that carries the "Join the Discussion" e-mail
+				process.env.JOIN_MAIL_URL = "https://mail.test/"
+				process.env.JOIN_MAIL_SECRET = "test-secret"
+				global.test_join_emails_sent = []
+				global.test_join_email_refused = false
+				global.original_fetch = global.original_fetch || global.fetch
+				global.fetch = async (url, fetch_options) => {
+					if (url !== process.env.JOIN_MAIL_URL) {
+						return global.original_fetch(url, fetch_options)
+					}
+					if (global.test_join_email_refused) {
+						return { ok: false, status: 502, text: async () => "E_SENDER_DOMAIN_NOT_AVAILABLE" }
+					}
+					global.test_join_emails_sent.push(JSON.parse(fetch_options.body))
+					return { ok: true, status: 200, text: async () => "" }
+				}
+
+				// Mock the pool module to use SQLite instead of mocks (already initialized)
 				const poolPath = require.resolve("../server/pool")
 				require.cache[poolPath] = {
 					exports: {
@@ -330,15 +378,6 @@ const setupTestEnvironment = async (options) => {
 					id: poolPath
 				}
 
-				// Execute any statements passed in
-				const sql_statements_to_execute = options.sql_statements_to_execute || []
-				if (sql_statements_to_execute && sql_statements_to_execute.length > 0) {
-					// Execute provided SQL statements
-					for (const [sql, params] of sql_statements_to_execute) {
-						await executeQuery(sql, params)
-					}
-				}
-				
 				// Initialize server WebSocket module  
 				const websocketModule = require("../server/websocket.js")
 				websocketModule.init({ on: () => {} })

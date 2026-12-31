@@ -134,3 +134,6 @@ dist
 tests/capture/
 tests/capture-diff/
 /.gemini
+
+# Cloudflare Worker build output
+.wrangler/

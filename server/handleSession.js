@@ -29,6 +29,7 @@ module.exports = async (req, res) => {
 
 		// Call all middleware in a specific order
 		await require("./session/validateSessionUuid")(req, res)
+		await require("./session/saveJoin")(req, res)
 		await require("./session/getNotifications")(req, res)
 		await require("./session/createUserIfNotExists")(req, res)
 		await require("./session/handleRemoveAccount")(req, res)

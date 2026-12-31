@@ -264,3 +264,19 @@ CREATE TABLE reply_notifications (
     FOREIGN KEY (user_id) REFERENCES users(user_id),
     FOREIGN KEY (reply_id) REFERENCES replies(reply_id)
 );
+
+-- Presses of "Join the Discussion"
+CREATE TABLE joins (
+    join_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_id INT,
+    user_id INT,
+    app VARCHAR(20) DEFAULT '',
+    place VARCHAR(200) DEFAULT '',
+    network VARCHAR(200) DEFAULT '',
+    device VARCHAR(100) DEFAULT '',
+    referrer VARCHAR(500) DEFAULT '',
+    again BOOLEAN DEFAULT 0,
+    automated BOOLEAN DEFAULT 0,
+    emailed BOOLEAN DEFAULT 0,
+    create_date DATETIME DEFAULT TEST_TIMESTAMP
+);

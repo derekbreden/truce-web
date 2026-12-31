@@ -171,6 +171,19 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 					if (new_path.startsWith("/")) {
 						$event.preventDefault()
 						if (new_path === "/posts") {
+							// Tell the server the button was pressed
+							fetch("/session", {
+								method: "POST",
+								keepalive: true,
+								body: JSON.stringify({
+									join: true,
+									agreed_before: Boolean(
+										localStorage.getItem(`${window.local_storage_key}:agreed`),
+									),
+									referrer: document.referrer,
+									automated: Boolean(navigator.webdriver),
+								}),
+							}).catch(() => {})
 							localStorage.setItem(`${window.local_storage_key}:agreed`, true)
 							if (state.next_path) {
 								new_path = state.next_path
@@ -196,12 +209,13 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 						h2 Privacy Policy
 						p[bold] Information Collection
 						p We do not collect any personal data from users of our app. The email address and password you provide are used solely to facilitate account recovery.
+						p When you press "Join the Discussion" on the truce.net website, we note the time, the approximate location and network of your connection, the kind of device and browser you are using, and the page that linked you here. That note is sent to us by e-mail through Cloudflare. Your IP address is used only to look up the location and is not kept. In the iPhone and Android apps, we note only that the button was pressed and when.
 						p[bold] Use of Information
 						p Your email and password are used solely to facilitate account recovery.
 						p[bold] Data Security
 						p We take measures to protect your information from unauthorized access or disclosure.
 						p[bold] No Third-Party Services
-						p We do not use any third-party services or analytics.
+						p Apart from the note described above, we do not use any third-party services or analytics.
 						p[bold] Child Safety Standards
 						p This application is not intended for use by children under 13 years of age. We do not knowingly collect personal information from children under 13. If we become aware that a child under 13 has provided us with personal information, we will delete such information from our systems.
 						p Users can report child safety concerns by contacting us at derek@truce.net.

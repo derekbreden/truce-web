@@ -35,7 +35,7 @@ Node.js social media platform:
 - **Server**: Custom HTTP server (`server/server.js`, `server/handleSession.js`) with PostgreSQL (`server/schema.js`, `server/pool.js`)
 - **Client**: Non-standard module system using server-side includes concatenated in `index.html`
 - **Real-time**: WebSocket integration (`server/websocket.js`, `client/websocket.js`)
-- **Integrations**: OpenAI content moderation (`server/ai.js`, `server/prompts.js`), web/Firebase push (`server/push.js`, `server/firebase.js`), email (`server/email.js`)
+- **Integrations**: OpenAI content moderation (`server/ai.js`, `server/prompts.js`), web/Firebase push (`server/push.js`, `server/firebase.js`), email (`server/email.js`), an e-mail for each press of "Join the Discussion" with its place (`server/joins.js`, `server/geo.js`, sent by the Cloudflare Worker in `mail/`)
 
 ### Client-side architecture (critical)
 - All `client/*.js` files are included via server-side includes in `index.html` in dependency order and concatenated into a single `<script>` block by `server/server.js`.

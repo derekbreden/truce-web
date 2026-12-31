@@ -54,6 +54,23 @@ POST /session
 - **`useResetToken`**: Validates token and updates password
 - No session required for password reset completion
 
+### Join the Discussion
+```http
+POST /session
+{
+    "join": true,
+    "agreed_before": false,
+    "referrer": "https://example.com/",
+    "automated": false
+}
+```
+
+- **`saveJoin`**: Keeps one press of "Join the Discussion" in `joins` and e-mails the person who runs Truce (`server/joins.js`)
+  - No session required, and none is created
+  - On the website, looks up the place and network of the connection (`server/geo.js`, DB-IP Lite files read on this server). The address itself is not kept
+  - In the iPhone and Android apps, keeps only the press and its time
+  - Mail goes through the Worker in `mail/` (`JOIN_MAIL_URL`, `JOIN_MAIL_SECRET`). A press that could not be mailed waits in `joins` and goes out with the next press or within five minutes
+
 ## Content Management
 
 ### Posts & Replies

@@ -39,7 +39,7 @@ const tests = {
 		const { $ } = window
 
 		// Verify initial posts
-		assertEquals("Post 10", $("main-content-2 posts post:last-child h2").textContent.trim(), "Last post should be Post 10")
+		assertEquals("Post 20", $("main-content-2 posts post:last-child h2").textContent.trim(), "Last post should be Post 20")
 
 		// Mock scroll near bottom
 		const wrapper = $("main-content-wrapper[active]")
@@ -52,7 +52,7 @@ const tests = {
 		await new Promise(resolve => setTimeout(resolve, 0))
 
 		// Verify new post loaded
-		assertEquals("Post 30", $("main-content-2 posts post:last-child h2").textContent.trim(), "Last post should be Post 30 after scroll")
+		assertEquals("Post 40", $("main-content-2 posts post:last-child h2").textContent.trim(), "Last post should be Post 40 after scroll")
 
 		// Scroll again to verify more posts DO load
 		wrapper.scrollHeight = 3000

@@ -1,0 +1,290 @@
+const pool = require("./pool")
+const geo = require("./geo")
+const email = require("./email")
+
+// Each press of "Join the Discussion" is kept here and mailed to the person who runs Truce.
+// The address of the connection is used to look up a place and is never kept.
+const max_emails_per_hour = 30
+const max_joins_shown = 50
+const time_zone = "America/Chicago"
+
+const clip = (value, length) => String(value || "").slice(0, length)
+
+const escapeHtml = (value) =>
+	String(value)
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+
+// The address the request came from, as Render's proxy reports it
+const address = (req) =>
+	req.headers["cf-connecting-ip"]
+	|| req.headers["true-client-ip"]
+	|| (req.headers["x-forwarded-for"] || "").split(",")[0].trim()
+	|| ""
+
+// Which of the two apps the press was in, if either. The iPhone app ends its user agent with
+// "Truce." and its version, and the Android app opens the page with itself as the referrer.
+const app = (user_agent, referrer) => {
+	if (user_agent.includes("Truce.")) {
+		return "iPhone app"
+	}
+	if (referrer.startsWith("android-app://net.truce.twa")) {
+		return "Android app"
+	}
+	return ""
+}
+
+// "Safari on iPhone" from a user agent, as far as it can be told
+const device = (user_agent) => {
+	const systems = [
+		["iPhone", /iPhone/],
+		["iPad", /iPad/],
+		["Android", /Android/],
+		["Windows", /Windows/],
+		["Mac", /Macintosh|Mac OS X/],
+		["Chromebook", /CrOS/],
+		["Linux", /Linux/],
+	]
+	const browsers = [
+		["Edge", /Edg(e|A|iOS)?\//],
+		["Opera", /OPR\//],
+		["Samsung Internet", /SamsungBrowser\//],
+		["Firefox", /Firefox\/|FxiOS\//],
+		["Chrome", /Chrome\/|CriOS\//],
+		["Safari", /Safari\//],
+	]
+	const system = systems.find((entry) => entry[1].test(user_agent))
+	const browser = browsers.find((entry) => entry[1].test(user_agent))
+	if (system && browser) {
+		return `${browser[0]} on ${system[0]}`
+	}
+	if (system) {
+		return `${system[0]}`
+	}
+	return clip(user_agent, 100)
+}
+
+const place = (found) =>
+	[found.city, found.region, found.country].filter((part) => part).join(", ")
+
+const when = (create_date) => {
+	// Postgres hands back a date. The test database hands back text in UTC without a zone.
+	const date =
+		create_date instanceof Date
+			? create_date
+			: new Date(String(create_date).replace(" ", "T") + "Z")
+	const parts = {}
+	new Intl.DateTimeFormat("en-US", {
+		timeZone: time_zone,
+		weekday: "long",
+		month: "long",
+		day: "numeric",
+		hour: "numeric",
+		minute: "2-digit",
+		timeZoneName: "short",
+	})
+		.formatToParts(date)
+		.forEach((part) => {
+			parts[part.type] = part.value
+		})
+	return `${parts.weekday}, ${parts.month} ${parts.day} at ${parts.hour}:${parts.minute} ${parts.dayPeriod} ${parts.timeZoneName}`
+}
+
+// The lines of one press, as [label, value] pairs
+const lines = (join) => {
+	const found = [["When", when(join.create_date)]]
+	if (join.app) {
+		found.push(["Where", `In the ${join.app}`])
+	} else {
+		found.push(["Where", join.place || "Not known"])
+		if (join.network) {
+			found.push(["Network", join.network])
+		}
+		if (join.device) {
+			found.push(["Using", join.device])
+		}
+		if (join.referrer) {
+			found.push(["Came from", join.referrer])
+		}
+	}
+	if (join.display_name) {
+		found.push(["Signed in as", join.display_name])
+	}
+	if (join.again) {
+		found.push(["Before", "This browser had pressed it before"])
+	}
+	if (join.automated) {
+		found.push(["Note", "The browser said software was driving it"])
+	}
+	return found
+}
+
+const subject = (unsent, count) => {
+	if (count > 1) {
+		return `${count.toLocaleString("en-US")} joins on truce.net`
+	}
+	const join = unsent[0]
+	const where = join.app
+		? `in the ${join.app}`
+		: join.place.split(", ").slice(0, 2).join(", ")
+	return where ? `Join on truce.net: ${where}` : "Join on truce.net"
+}
+
+module.exports = {
+	sent_dates: [],
+	sending: false,
+	send_again: false,
+	init() {
+		// Anything left unsent by a restart or a mail failure goes out on the next try
+		this.send()
+		setInterval(() => this.send(), 5 * 60 * 1000).unref()
+	},
+
+	// Keep one press. The place is looked up here, while the address is at hand.
+	// In the two apps only the press and its time are kept: their store pages say that
+	// nothing is collected, and Google counts a place worked out from an address.
+	async record(req) {
+		const user_agent = req.headers["user-agent"] || ""
+		const referrer = clip(req.body.referrer, 500)
+		const in_app = app(user_agent, referrer)
+		const found = in_app ? null : await geo.lookup(address(req))
+		await req.client.query(
+			`
+      INSERT INTO joins
+        (session_id, user_id, app, place, network, device, referrer, again, automated)
+      VALUES
+        ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `,
+			[
+				in_app ? null : req.session.session_id || null,
+				in_app ? null : req.session.user_id || null,
+				in_app,
+				found ? clip(place(found), 200) : "",
+				found ? clip(found.network, 200) : "",
+				in_app ? "" : device(user_agent),
+				in_app ? "" : referrer,
+				Boolean(req.body.agreed_before),
+				Boolean(req.body.automated),
+			],
+		)
+		this.send()
+	},
+
+	// Mail every press not yet mailed: one in a message of its own, a backlog together.
+	// A press that arrives while a message is going out gets the next one.
+	async send() {
+		if (this.sending) {
+			this.send_again = true
+			return
+		}
+		this.sending = true
+		try {
+			do {
+				this.send_again = false
+				await this.sendUnsent()
+			} while (this.send_again)
+		} catch (error) {
+			console.error("Join email error", error.message)
+		} finally {
+			this.sending = false
+		}
+	},
+	async sendUnsent() {
+		// Someone holding the button down cannot fill an inbox. The rest wait for the next try.
+		const hour_ago = Date.now() - 60 * 60 * 1000
+		this.sent_dates = this.sent_dates.filter((date) => date > hour_ago)
+		if (this.sent_dates.length >= max_emails_per_hour) {
+			return
+		}
+
+		const client = await pool.pool.connect()
+		try {
+			const waiting = await client.query(
+				`
+        SELECT COUNT(*) AS count, MAX(join_id) AS last_join_id
+        FROM joins
+        WHERE emailed = FALSE
+        `,
+			)
+			const count = Number(waiting.rows[0].count)
+			if (!count) {
+				return
+			}
+			const unsent = await client.query(
+				`
+        SELECT
+          joins.join_id,
+          joins.app,
+          joins.place,
+          joins.network,
+          joins.device,
+          joins.referrer,
+          joins.again,
+          joins.automated,
+          joins.create_date,
+          users.display_name
+        FROM joins
+        LEFT JOIN users ON users.user_id = joins.user_id
+        WHERE joins.emailed = FALSE
+        AND joins.join_id <= $1
+        ORDER BY joins.join_id
+        LIMIT ${max_joins_shown}
+        `,
+				[waiting.rows[0].last_join_id],
+			)
+			let opening = `Someone pressed "Join the Discussion" on truce.net.`
+			if (count > 1) {
+				opening = `"Join the Discussion" was pressed ${count.toLocaleString("en-US")} times on truce.net.`
+			}
+			if (count > unsent.rows.length) {
+				opening += ` The first ${unsent.rows.length} are below.`
+			}
+			const used_geo = unsent.rows.some((join) => join.place || join.network)
+			const text = [
+				opening,
+				...unsent.rows.map((join) =>
+					lines(join)
+						.map((line) => `${line[0]}: ${line[1]}`)
+						.join("\n"),
+				),
+				...(used_geo ? [`${geo.attribution}: ${geo.attribution_url}`] : []),
+			].join("\n\n")
+			const html = [
+				`<p>${escapeHtml(opening)}</p>`,
+				...unsent.rows.map(
+					(join) =>
+						`<table cellpadding="0" cellspacing="0" style="margin:0 0 16px">${lines(
+							join,
+						)
+							.map(
+								(line) =>
+									`<tr><td style="padding:2px 16px 2px 0;color:#666;vertical-align:top;white-space:nowrap">${escapeHtml(line[0])}</td><td style="padding:2px 0">${escapeHtml(line[1])}</td></tr>`,
+							)
+							.join("")}</table>`,
+				),
+				...(used_geo
+					? [
+						`<p style="color:#666;font-size:12px"><a href="${geo.attribution_url}" style="color:#666">${escapeHtml(geo.attribution)}</a></p>`,
+					]
+					: []),
+			].join("\n")
+			await email.sendToOwner(subject(unsent.rows, count), text, html)
+			this.sent_dates.push(Date.now())
+
+			// One message answers for all that were waiting, however many
+			await client.query(
+				`
+        UPDATE joins
+        SET emailed = TRUE
+        WHERE emailed = FALSE
+        AND join_id <= $1
+        `,
+				[waiting.rows[0].last_join_id],
+			)
+		} finally {
+			client.release()
+		}
+	},
+}
