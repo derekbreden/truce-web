@@ -69,7 +69,7 @@ const device = (user_agent) => {
 const place = (found) =>
 	[found.city, found.region, found.country].filter((part) => part).join(", ")
 
-const when = (create_date) => {
+const dateParts = (create_date) => {
 	// Postgres hands back a date. The test database hands back text in UTC without a zone.
 	const date =
 		create_date instanceof Date
@@ -89,7 +89,17 @@ const when = (create_date) => {
 		.forEach((part) => {
 			parts[part.type] = part.value
 		})
-	return `${parts.weekday}, ${parts.month} ${parts.day} at ${parts.hour}:${parts.minute} ${parts.dayPeriod} ${parts.timeZoneName}`
+	return parts
+}
+
+const time = (create_date) => {
+	const parts = dateParts(create_date)
+	return `${parts.hour}:${parts.minute} ${parts.dayPeriod}`
+}
+
+const when = (create_date) => {
+	const parts = dateParts(create_date)
+	return `${parts.weekday}, ${parts.month} ${parts.day} at ${time(create_date)} ${parts.timeZoneName}`
 }
 
 // The lines of one press, as [label, value] pairs
@@ -121,15 +131,18 @@ const lines = (join) => {
 	return found
 }
 
-const subject = (unsent, count) => {
+// The time is there so that Gmail gives each press a conversation of its own. It folds
+// messages with the same sender and subject together.
+const subject = (unsent, count, last_create_date) => {
+	const last_time = time(last_create_date)
 	if (count > 1) {
-		return `${count.toLocaleString("en-US")} joins on truce.net`
+		return `${count.toLocaleString("en-US")} joins on truce.net, the last at ${last_time}`
 	}
 	const join = unsent[0]
 	const where = join.app
 		? `in the ${join.app}`
 		: join.place.split(", ").slice(0, 2).join(", ")
-	return where ? `Join on truce.net: ${where}` : "Join on truce.net"
+	return `Join on truce.net: ${where ? `${where}, ` : ""}${last_time}`
 }
 
 module.exports = {
@@ -203,7 +216,10 @@ module.exports = {
 		try {
 			const waiting = await client.query(
 				`
-        SELECT COUNT(*) AS count, MAX(join_id) AS last_join_id
+        SELECT
+          COUNT(*) AS count,
+          MAX(join_id) AS last_join_id,
+          MAX(create_date) AS last_create_date
         FROM joins
         WHERE emailed = FALSE
         `,
@@ -270,7 +286,11 @@ module.exports = {
 					]
 					: []),
 			].join("\n")
-			await email.sendToOwner(subject(unsent.rows, count), text, html)
+			await email.sendToOwner(
+				subject(unsent.rows, count, waiting.rows[0].last_create_date),
+				text,
+				html,
+			)
 			this.sent_dates.push(Date.now())
 
 			// One message answers for all that were waiting, however many
