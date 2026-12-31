@@ -291,5 +291,20 @@ const bindScrollEvent = () => {
 		}
 
 		// Messages scroll handling moved to renderMessages.js since messages element only exists during messages view
+
+		// Quiet Join broadcast trail loads older entries past the bottom
+		if (
+			(state.path === "/" || state.path === "/terms" || state.path === "/joins")
+			&& state.joins
+			&& !state.joins.finished
+			&& !state.joins.loading
+		) {
+			const threshold =
+				$("main-content-wrapper[active]").scrollHeight
+				- $("main-content-wrapper[active]").clientHeight * 2.5
+			if ($("main-content-wrapper[active]").scrollTop > threshold) {
+				loadMoreJoins()
+			}
+		}
 	})
 }

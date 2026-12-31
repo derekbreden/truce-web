@@ -152,6 +152,8 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 				posts
 					p[notice][center]
 						a[href="/privacy"] Privacy Policy
+						span ·
+						a[href="/joins"] Joins
 					p[notice][center]
 						span Email us at
 						a[href="mailto:derek@truce.net"] derek@truce.net
@@ -163,7 +165,9 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 			),
 		)
 
-		$("main-content-wrapper[active")
+		initJoinTrail($("main-content-wrapper[active]"), "bottom")
+
+		$("main-content-wrapper[active]")
 			.$("[href]")
 			.forEach(($el) => {
 				$el.on("click", ($event) => {
@@ -195,6 +199,44 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 			})
 	}
 
+	// Quiet standalone Join broadcast page
+	if (state.path === "/joins") {
+		$("main-content-wrapper[active] main-content-2")?.remove()
+		const back_target = localStorage.getItem(`${window.local_storage_key}:agreed`)
+			? "/posts"
+			: "/"
+		const back_label = back_target === "/posts" ? "Posts" : "Terms and conditions"
+		$("main-content-wrapper[active] main-content").replaceChildren(
+			$(
+				`
+				tab-wrapper[line-after]
+					tab-item
+						icon[back]
+						p $1
+				posts
+					post[line-after]
+						h2 Joins
+						p[notice]
+							span Every press of "Join the Discussion" on truce.net, newest first. Scroll for older entries; new ones appear live.
+						join-how
+							details
+								summary How this broadcast works
+								p When someone presses "Join the Discussion" on the website, their browser sends a short POST request to truce.net. This server looks up the connection's approximate city and region in a local DB-IP file and discards the IP address immediately — it is never written down.
+								p Inside the iPhone and Android apps, no location is looked up at all. Only the press and its time are recorded.
+								p The server saves the public-safe entry, sends an e-mail notification, and broadcasts the place and time live over Server-Sent Events (/joins/stream) and WebSockets while older entries page from /joins.json — here and across Derek's other sites.
+				`,
+				[back_label],
+			),
+		)
+		$("main-content-wrapper[active] main-content tab-wrapper").on(
+			"click",
+			() => {
+				goToPath(back_target)
+			},
+		)
+		initJoinTrail($("main-content-wrapper[active] main-content"), "page")
+	}
+
 	// Privacy page
 	if (state.path === "/privacy") {
 		$("main-content-wrapper[active] main-content").replaceChildren(
@@ -209,7 +251,7 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 						h2 Privacy Policy
 						p[bold] Information Collection
 						p We do not collect any personal data from users of our app. The email address and password you provide are used solely to facilitate account recovery.
-						p When you press "Join the Discussion" on the truce.net website, we note the time, the approximate location and network of your connection, the kind of device and browser you are using, and the page that linked you here. That note is sent to us by e-mail through Cloudflare. Your IP address is used only to look up the location and is not kept. In the iPhone and Android apps, we note only that the button was pressed and when.
+						p When you press "Join the Discussion" on the truce.net website, we note the time, the approximate location and network of your connection, the kind of device and browser you are using, and the page that linked you here. That note is sent to us by e-mail through Cloudflare. The time and approximate location (never your IP address, network, device, linking page, or account) are also broadcast publicly on truce.net and Derek's other websites. Your IP address is used only to look up the location and is not kept. In the iPhone and Android apps, we note only that the button was pressed and when, and broadcast only that press and its time.
 						p[bold] Use of Information
 						p Your email and password are used solely to facilitate account recovery.
 						p[bold] Data Security

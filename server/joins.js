@@ -6,6 +6,10 @@ const email = require("./email")
 // The address of the connection is used to look up a place and is never kept.
 const max_emails_per_hour = 30
 const max_joins_shown = 50
+const default_public_limit = 50
+const max_public_limit = 100
+const max_stream_clients = 500
+const rapid_repeat_ms = 15 * 1000
 const time_zone = "America/Chicago"
 
 const clip = (value, length) => String(value || "").slice(0, length)
@@ -69,12 +73,35 @@ const device = (user_agent) => {
 const place = (found) =>
 	[found.city, found.region, found.country].filter((part) => part).join(", ")
 
+const toDate = (create_date) =>
+	create_date instanceof Date
+		? create_date
+		: new Date(String(create_date).replace(" ", "T") + (String(create_date).endsWith("Z") ? "" : "Z"))
+
+const toIso = (create_date) => toDate(create_date).toISOString()
+
+// Short public place: "Papillion, Nebraska" inside the US, otherwise city + region/country.
+const publicPlace = (raw_place) => {
+	const parts = String(raw_place || "")
+		.split(", ")
+		.map((part) => part.trim())
+		.filter((part) => part)
+	if (parts.length >= 3 && parts[parts.length - 1] === "United States") {
+		return parts.slice(0, 2).join(", ")
+	}
+	return parts.join(", ")
+}
+
+const publicEntry = (row) => ({
+	id: Number(row.join_id),
+	place: row.app ? "" : publicPlace(row.place),
+	app: row.app || "",
+	create_date: toIso(row.create_date),
+})
+
 const dateParts = (create_date) => {
 	// Postgres hands back a date. The test database hands back text in UTC without a zone.
-	const date =
-		create_date instanceof Date
-			? create_date
-			: new Date(String(create_date).replace(" ", "T") + "Z")
+	const date = toDate(create_date)
 	const parts = {}
 	new Intl.DateTimeFormat("en-US", {
 		timeZone: time_zone,
@@ -151,10 +178,22 @@ module.exports = {
 	sent_dates: [],
 	sending: false,
 	send_again: false,
+	subscribers: new Set(),
+	last_public: null,
 	init() {
 		// Anything left unsent by a restart or a mail failure goes out on the next try
 		this.send()
 		setInterval(() => this.send(), 5 * 60 * 1000).unref()
+		// Keep Server-Sent Events streams alive through proxies and Render's edge
+		setInterval(() => {
+			this.subscribers.forEach((res) => {
+				try {
+					res.write(": ping\n\n")
+				} catch {
+					this.subscribers.delete(res)
+				}
+			})
+		}, 25 * 1000).unref()
 	},
 
 	// Keep one press. The place is looked up here, while the address is at hand.
@@ -165,12 +204,14 @@ module.exports = {
 		const referrer = clip(req.body.referrer, 500)
 		const in_app = app(user_agent, referrer)
 		const found = in_app ? null : await geo.lookup(address(req))
-		await req.client.query(
+		const automated = Boolean(req.body.automated)
+		const inserted = await req.client.query(
 			`
       INSERT INTO joins
         (session_id, user_id, app, place, network, device, referrer, again, automated)
       VALUES
         ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      RETURNING join_id, app, place, automated, create_date
       `,
 			[
 				in_app ? null : req.session.session_id || null,
@@ -181,10 +222,145 @@ module.exports = {
 				in_app ? "" : device(user_agent),
 				in_app ? "" : referrer,
 				Boolean(req.body.agreed_before),
-				Boolean(req.body.automated),
+				automated,
 			],
 		)
+		const row = inserted.rows && inserted.rows[0]
+		if (row && !row.automated) {
+			const entry = publicEntry(row)
+			const key = `${entry.app}|${entry.place}`
+			const now = Date.now()
+			const is_rapid_repeat =
+				this.last_public
+				&& this.last_public.key === key
+				&& now - this.last_public.at < rapid_repeat_ms
+			if (!is_rapid_repeat) {
+				this.last_public = { key, at: now }
+				this.broadcast(entry, req.sendWsMessage)
+			}
+		}
 		this.send()
+	},
+
+	// Broadcast a public-safe join entry to open SSE streams and Truce WebSockets
+	broadcast(entry, sendWsMessage) {
+		const payload = `id: ${entry.id}\nevent: join\ndata: ${JSON.stringify(entry)}\n\n`
+		this.subscribers.forEach((res) => {
+			try {
+				res.write(payload)
+			} catch {
+				this.subscribers.delete(res)
+			}
+		})
+		if (typeof sendWsMessage === "function") {
+			sendWsMessage(
+				JSON.stringify({
+					type: "JOIN",
+					join: entry,
+				}),
+				{ joins: true },
+			)
+		}
+	},
+
+	// Register an SSE listener for live Join broadcasts
+	subscribe(req, res) {
+		if (this.subscribers.size >= max_stream_clients) {
+			res.statusCode = 503
+			res.setHeader("Content-Type", "text/plain; charset=utf-8")
+			res.end("Too many open streams\n")
+			return
+		}
+		res.statusCode = 200
+		res.setHeader("Content-Type", "text/event-stream; charset=utf-8")
+		res.setHeader("Cache-Control", "no-cache, no-transform")
+		res.setHeader("Connection", "keep-alive")
+		res.setHeader("X-Accel-Buffering", "no")
+		if (typeof res.flushHeaders === "function") {
+			res.flushHeaders()
+		}
+		res.write("retry: 5000\n: connected\n\n")
+		this.subscribers.add(res)
+		const cleanup = () => {
+			this.subscribers.delete(res)
+		}
+		req.on("close", cleanup)
+		res.on("close", cleanup)
+		res.on("error", cleanup)
+	},
+
+	// Public-safe page of Join presses, newest first, cursor-paginated by join_id.
+	// Never returns network, device, referrer, user_id, session_id, display_name, or automated rows.
+	async listPublic(options = {}) {
+		const parsed_limit = Number(options.limit)
+		const limit =
+			Number.isFinite(parsed_limit) && parsed_limit > 0
+				? Math.min(Math.floor(parsed_limit), max_public_limit)
+				: default_public_limit
+		const parsed_before = Number(options.before)
+		const has_before = Number.isFinite(parsed_before) && parsed_before > 0
+		const fetch_limit = limit + 25
+
+		const client = await pool.pool.connect()
+		try {
+			const query = has_before
+				? `
+        SELECT join_id, app, place, create_date
+        FROM joins
+        WHERE automated = FALSE
+        AND join_id < $1
+        ORDER BY join_id DESC
+        LIMIT $2
+        `
+				: `
+        SELECT join_id, app, place, create_date
+        FROM joins
+        WHERE automated = FALSE
+        ORDER BY join_id DESC
+        LIMIT $1
+        `
+			const params = has_before ? [Math.floor(parsed_before), fetch_limit] : [fetch_limit]
+			const result = await client.query(query, params)
+
+			// Collapse rapid accidental repeats (same place & app within 15s) while keeping distinct visits
+			const items = []
+			let last_kept = null
+			let last_kept_ms = 0
+			let last_scanned_id = null
+			let hit_limit = false
+
+			for (const row of result.rows) {
+				const entry = publicEntry(row)
+				const entry_ms = toDate(row.create_date).getTime()
+				const key = `${entry.app}|${entry.place}`
+				const is_rapid_dup =
+					last_kept
+					&& last_kept === key
+					&& Math.abs(last_kept_ms - entry_ms) < rapid_repeat_ms
+				if (is_rapid_dup) {
+					continue
+				}
+				if (items.length >= limit) {
+					hit_limit = true
+					break
+				}
+				items.push(entry)
+				last_kept = key
+				last_kept_ms = entry_ms
+				last_scanned_id = entry.id
+			}
+
+			const has_more = hit_limit || result.rows.length >= fetch_limit
+			return {
+				joins: items,
+				has_more,
+				next_before: items.length ? last_scanned_id : null,
+				attribution: geo.attribution,
+				attribution_url: geo.attribution_url,
+			}
+		} finally {
+			client.release()
+		}
 	},
 
 	// Mail every press not yet mailed: one in a message of its own, a backlog together.

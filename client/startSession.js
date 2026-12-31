@@ -22,6 +22,7 @@ const startSession = (was_same_path) => {
 			state.path !== "/"
 			&& state.path !== "/terms"
 			&& state.path !== "/privacy"
+			&& state.path !== "/joins"
 		) {
 			renderPage(state.cache[state.path])
 		}
@@ -50,6 +51,7 @@ const startSession = (was_same_path) => {
 			state.path !== "/"
 			&& state.path !== "/terms"
 			&& state.path !== "/privacy"
+			&& state.path !== "/joins"
 		) {
 			return
 		}
@@ -111,6 +113,7 @@ const startSession = (was_same_path) => {
 					state.path !== "/"
 					&& state.path !== "/terms"
 					&& state.path !== "/privacy"
+					&& state.path !== "/joins"
 				) {
 					renderPage(data)
 				}
@@ -137,6 +140,7 @@ const getMoreRecent = () => {
 		state.path === "/"
 		|| state.path === "/terms"
 		|| state.path === "/privacy"
+		|| state.path === "/joins"
 		|| state.path === "/settings"
 		|| state.path === "/topics"
 	) {

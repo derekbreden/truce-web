@@ -84,6 +84,10 @@ module.exports = {
 				if (message.path) {
 					delete ws.active_post_id
 					delete ws.active_conversation_id
+					ws.watching_joins =
+						message.path === "/"
+						|| message.path === "/terms"
+						|| message.path === "/joins"
 
 					// Posts
 					if (message.path.startsWith("/post/")) {
@@ -164,6 +168,13 @@ module.exports = {
 					!this.ws_active[ws_uuid].active_conversation_id
 					|| this.ws_active[ws_uuid].active_conversation_id === options.conversation_id
 				) {
+					this.ws_active[ws_uuid].send(message)
+				}
+			}
+
+			// joins broadcast listeners (Welcome, Terms, and standalone /joins)
+			if (options.joins) {
+				if (this.ws_active[ws_uuid].watching_joins) {
 					this.ws_active[ws_uuid].send(message)
 				}
 			}

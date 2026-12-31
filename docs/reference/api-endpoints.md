@@ -65,11 +65,20 @@ POST /session
 }
 ```
 
-- **`saveJoin`**: Keeps one press of "Join the Discussion" in `joins` and e-mails the person who runs Truce (`server/joins.js`)
+- **`saveJoin`**: Keeps one press of "Join the Discussion" in `joins`, broadcasts the public-safe entry (`id`, `place`, `app`, `create_date` — never `network`, `device`, `referrer`, `user_id`, or `automated` rows) to live SSE/WebSocket listeners, and e-mails the person who runs Truce (`server/joins.js`)
   - No session required, and none is created
   - On the website, looks up the place and network of the connection (`server/geo.js`, DB-IP Lite files read on this server). The address itself is not kept
   - In the iPhone and Android apps, keeps only the press and its time
   - Mail goes through the Worker in `mail/` (`JOIN_MAIL_URL`, `JOIN_MAIL_SECRET`). A press that could not be mailed waits in `joins` and goes out with the next press or within five minutes
+
+### Public Join Broadcast (`server/handleJoins.js`)
+```http
+GET /joins.json?before=120&limit=50
+GET /joins/stream
+```
+
+- **`GET /joins.json`**: Cursor-paginated public history of non-automated Join presses (`{ joins, has_more, next_before, attribution, attribution_url }`), newest first, collapsing rapid identical repeats within 15 seconds. Sets `Access-Control-Allow-Origin: *`.
+- **`GET /joins/stream`**: Live Server-Sent Events (`event: join`) broadcast of new non-automated Join presses. Used by `door` to fan out live updates across Derek's other websites without direct cross-origin browser requests.
 
 ## Content Management
 

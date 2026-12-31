@@ -60,6 +60,8 @@ const reconnectWs = () => {
 				handleTypingIndicator(data)
 			} else if (data.type === "MESSAGE_READ_RECEIPT") {
 				handleMessageReadReceipt(data)
+			} else if (data.type === "JOIN") {
+				prependLiveJoin(data.join)
 			}
 		}
 	})

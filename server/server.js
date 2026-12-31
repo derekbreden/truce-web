@@ -16,6 +16,14 @@ module.exports = {
 		})
 		req.on("end", async () => {
 			try {
+				const url_path = (req.url || "/").split("?")[0]
+
+				// PATH joins broadcast API
+				if (url_path === "/joins.json" || url_path === "/joins/stream") {
+					await require("./handleJoins")(req, res)
+					return
+				}
+
 				// PATH session
 				if (req.path === "session") {
 					await require("./handleSession")(req, res)

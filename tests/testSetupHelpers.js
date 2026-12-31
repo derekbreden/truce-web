@@ -378,6 +378,11 @@ const setupTestEnvironment = async (options) => {
 					id: poolPath
 				}
 
+				// Reset join broadcast state between test setups
+				const joinsModule = require("../server/joins.js")
+				joinsModule.last_public = null
+				joinsModule.subscribers.clear()
+
 				// Initialize server WebSocket module  
 				const websocketModule = require("../server/websocket.js")
 				websocketModule.init({ on: () => {} })
@@ -420,6 +425,14 @@ const setupTestEnvironment = async (options) => {
 				// Set current setup ID for this execution
 				global.current_setup_id = options.setup_id
 				
+				// Route public Join broadcast requests to handleJoins
+				const url_path = (req.url || "").split("?")[0]
+				if (url_path === "/joins.json" || url_path === "/joins/stream") {
+					const handleJoins = require("../server/handleJoins.js")
+					await handleJoins(req, res)
+					return res.responseData ? JSON.parse(res.responseData) : {}
+				}
+
 				// Route image requests to handleImage instead of handleSession
 				if (req.path.startsWith("image") && req.path.length > 20) {
 					const handleImage = require("../server/handleImage.js")

@@ -3,6 +3,7 @@ const goToPath = (new_path, skip_state, clicked_back) => {
 		new_path !== "/"
 		&& new_path !== "/terms"
 		&& new_path !== "/privacy"
+		&& new_path !== "/joins"
 		&& !localStorage.getItem(`${window.local_storage_key}:agreed`)
 	) {
 		modalInfo(`Please tap "Join the Discussion" to agree to these terms.`)
@@ -36,7 +37,7 @@ const goToPath = (new_path, skip_state, clicked_back) => {
 		let new_path_parsed = new_path
 		if (new_path.startsWith("/topic/")) {
 			new_path_parsed = "/topics"
-		} else if (new_path === "/terms") {
+		} else if (new_path === "/terms" || new_path === "/joins") {
 			new_path_parsed = "/"
 		}
 

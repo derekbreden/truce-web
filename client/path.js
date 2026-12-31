@@ -35,6 +35,7 @@ if (
 	state.path !== "/"
 	&& state.path !== "/terms"
 	&& state.path !== "/privacy"
+	&& state.path !== "/joins"
 	&& !localStorage.getItem(`${window.local_storage_key}:agreed`)
 ) {
 	state.next_path = state.path
@@ -64,7 +65,7 @@ if (state.path === "/") {
 let new_path_parsed = state.path
 if (state.path.startsWith("/topic/")) {
 	new_path_parsed = "/topics"
-} else if (state.path === "/terms") {
+} else if (state.path === "/terms" || state.path === "/joins") {
 	new_path_parsed = "/"
 }
 
