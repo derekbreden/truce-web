@@ -91,7 +91,7 @@ const loadMoreJoins = () => {
 	const current_joins = state.joins
 	current_joins.loading = true
 	const query = current_joins.next_before
-		? `/joins.json?limit=30&before=${current_joins.next_before}`
+		? `/joins.json?limit=30&before=${encodeURIComponent(current_joins.next_before)}`
 		: "/joins.json?limit=30"
 
 	fetch(query, { method: "GET" })

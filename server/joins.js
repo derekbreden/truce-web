@@ -1,3 +1,4 @@
+const crypto = require("node:crypto")
 const pool = require("./pool")
 const geo = require("./geo")
 const email = require("./email")
@@ -80,23 +81,94 @@ const toDate = (create_date) =>
 
 const toIso = (create_date) => toDate(create_date).toISOString()
 
-// Short public place: "Papillion, Nebraska" inside the US, otherwise city + region/country.
+// Coarse public place: region + country (never the city/town). When DB-IP only has
+// two parts (e.g. "Dublin, Ireland" with no subdivision), keep only the country so a
+// city is never exposed publicly.
 const publicPlace = (raw_place) => {
 	const parts = String(raw_place || "")
 		.split(", ")
 		.map((part) => part.trim())
 		.filter((part) => part)
-	if (parts.length >= 3 && parts[parts.length - 1] === "United States") {
-		return parts.slice(0, 2).join(", ")
+	if (parts.length >= 3) {
+		return parts.slice(1).join(", ")
+	}
+	if (parts.length === 2) {
+		return parts[1]
 	}
 	return parts.join(", ")
 }
 
+// Minute-rounded UTC timestamp so seconds and milliseconds never leave the server publicly.
+const publicTime = (create_date) => {
+	const date = toDate(create_date)
+	date.setUTCSeconds(0, 0)
+	return date.toISOString()
+}
+
+const cursorKey = () =>
+	crypto
+		.createHash("sha256")
+		.update(
+			process.env["JOIN_CURSOR_SECRET"]
+				|| process.env["JOIN_MAIL_SECRET"]
+				|| "truce-public-join-cursor-v1",
+		)
+		.digest()
+
+// Opaque per-row identifier so public clients can deduplicate without exposing Postgres join_id
+// counts or gaps left by suppressed automated/repeat presses.
+const publicId = (join_id) =>
+	crypto
+		.createHmac("sha256", cursorKey())
+		.update(`id:${Number(join_id)}`)
+		.digest("hex")
+		.slice(0, 16)
+
+// Authenticated opaque pagination cursor wrapping join_id so sequential probing is blocked.
+const encodeCursor = (join_id) => {
+	const key = cursorKey()
+	const plain = Buffer.from(String(Number(join_id)), "utf8")
+	const iv = crypto
+		.createHmac("sha256", key)
+		.update(`iv:${Number(join_id)}`)
+		.digest()
+		.subarray(0, 12)
+	const cipher = crypto.createCipheriv("aes-256-gcm", key, iv)
+	const enc = Buffer.concat([cipher.update(plain), cipher.final()])
+	const tag = cipher.getAuthTag()
+	return Buffer.concat([iv, tag, enc]).toString("base64url")
+}
+
+const decodeCursor = (raw) => {
+	if (typeof raw !== "string" || !/^[A-Za-z0-9_-]{38,128}$/.test(raw)) {
+		return null
+	}
+	try {
+		const buf = Buffer.from(raw, "base64url")
+		if (buf.length < 29) {
+			return null
+		}
+		const iv = buf.subarray(0, 12)
+		const tag = buf.subarray(12, 28)
+		const enc = buf.subarray(28)
+		const decipher = crypto.createDecipheriv("aes-256-gcm", cursorKey(), iv)
+		decipher.setAuthTag(tag)
+		const plain = Buffer.concat([
+			decipher.update(enc),
+			decipher.final(),
+		]).toString("utf8")
+		const parsed = Number(plain)
+		return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null
+	} catch {
+		return null
+	}
+}
+
 const publicEntry = (row) => ({
-	id: Number(row.join_id),
+	id: publicId(row.join_id),
 	place: row.app ? "" : publicPlace(row.place),
 	app: row.app || "",
-	create_date: toIso(row.create_date),
+	create_date: publicTime(row.create_date),
 })
 
 const dateParts = (create_date) => {
@@ -228,7 +300,7 @@ module.exports = {
 		const row = inserted.rows && inserted.rows[0]
 		if (row && !row.automated) {
 			const entry = publicEntry(row)
-			const key = `${entry.app}|${entry.place}`
+			const key = `${row.app || ""}|${row.place || ""}`
 			const now = Date.now()
 			const is_rapid_repeat =
 				this.last_public
@@ -289,21 +361,36 @@ module.exports = {
 		res.on("error", cleanup)
 	},
 
-	// Public-safe page of Join presses, newest first, cursor-paginated by join_id.
-	// Never returns network, device, referrer, user_id, session_id, display_name, or automated rows.
+	// Public-safe page of Join presses, newest first, paginated by opaque cursor.
+	// Never returns raw join_id, city/town, seconds/ms, network, device, referrer,
+	// user_id, session_id, display_name, or automated rows.
 	async listPublic(options = {}) {
 		const parsed_limit = Number(options.limit)
 		const limit =
 			Number.isFinite(parsed_limit) && parsed_limit > 0
 				? Math.min(Math.floor(parsed_limit), max_public_limit)
 				: default_public_limit
-		const parsed_before = Number(options.before)
-		const has_before = Number.isFinite(parsed_before) && parsed_before > 0
+		const has_raw_before =
+			options.before !== undefined
+			&& options.before !== null
+			&& String(options.before).trim() !== ""
+		const decoded_before = has_raw_before
+			? decodeCursor(String(options.before).trim())
+			: null
+		if (has_raw_before && !decoded_before) {
+			return {
+				joins: [],
+				has_more: false,
+				next_before: null,
+				attribution: geo.attribution,
+				attribution_url: geo.attribution_url,
+			}
+		}
 		const fetch_limit = limit + 25
 
 		const client = await pool.pool.connect()
 		try {
-			const query = has_before
+			const query = decoded_before
 				? `
         SELECT join_id, app, place, create_date
         FROM joins
@@ -319,10 +406,12 @@ module.exports = {
         ORDER BY join_id DESC
         LIMIT $1
         `
-			const params = has_before ? [Math.floor(parsed_before), fetch_limit] : [fetch_limit]
+			const params = decoded_before
+				? [decoded_before, fetch_limit]
+				: [fetch_limit]
 			const result = await client.query(query, params)
 
-			// Collapse rapid accidental repeats (same place & app within 15s) while keeping distinct visits
+			// Collapse rapid accidental repeats (same raw place & app within 15s) while keeping distinct visits
 			const items = []
 			let last_kept = null
 			let last_kept_ms = 0
@@ -332,7 +421,7 @@ module.exports = {
 			for (const row of result.rows) {
 				const entry = publicEntry(row)
 				const entry_ms = toDate(row.create_date).getTime()
-				const key = `${entry.app}|${entry.place}`
+				const key = `${row.app || ""}|${row.place || ""}`
 				const is_rapid_dup =
 					last_kept
 					&& last_kept === key
@@ -347,14 +436,15 @@ module.exports = {
 				items.push(entry)
 				last_kept = key
 				last_kept_ms = entry_ms
-				last_scanned_id = entry.id
+				last_scanned_id = Number(row.join_id)
 			}
 
 			const has_more = hit_limit || result.rows.length >= fetch_limit
 			return {
 				joins: items,
 				has_more,
-				next_before: items.length ? last_scanned_id : null,
+				next_before:
+					items.length && has_more ? encodeCursor(last_scanned_id) : null,
 				attribution: geo.attribution,
 				attribution_url: geo.attribution_url,
 			}

@@ -57,6 +57,15 @@ const startSession = (was_same_path) => {
 		}
 	}
 
+	// Visiting /joins without an existing session stays read-only (no DB session row or cookie)
+	if (
+		state.path === "/joins"
+		&& !state.reset_token_uuid
+		&& !localStorage.getItem(`${window.local_storage_key}:session_uuid`)
+	) {
+		return
+	}
+
 	// Otherwise, make a network call for the entire path results
 	const postBody = {
 		path: state.path,

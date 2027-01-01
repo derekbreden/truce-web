@@ -221,9 +221,10 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 						join-how
 							details
 								summary How this broadcast works
-								p When someone presses "Join the Discussion" on the website, their browser sends a short POST request to truce.net. This server looks up the connection's approximate city and region in a local DB-IP file and discards the IP address immediately — it is never written down.
-								p Inside the iPhone and Android apps, no location is looked up at all. Only the press and its time are recorded.
-								p The server saves the public-safe entry, sends an e-mail notification, and broadcasts the place and time live over Server-Sent Events (/joins/stream) and WebSockets while older entries page from /joins.json — here and across Derek's other sites.
+								p When someone presses "Join the Discussion" on the website, their browser sends a short POST request to truce.net. This server looks up the connection's location in a local DB-IP file and discards the IP address immediately — it is never written down.
+								p Inside the iPhone and Android apps, no location is looked up at all. Only the press and its minute are broadcast.
+								p Before broadcasting publicly, truce.net drops the town, seconds, sequential row ID, network, device, linking page, account, and automated presses — emitting only the region (or app) and minute live over Server-Sent Events (/joins/stream) and WebSockets while older entries page from /joins.json with an opaque cursor. Visiting this page sets no cookie and creates no session.
+								p We threw your address away, and someone might still know it was you — a region and the minute you tapped can still be enough if someone just sent you a link or sees a new post right after.
 				`,
 				[back_label],
 			),
@@ -251,7 +252,7 @@ const loadingPage = (first_render, skip_state, clicked_back) => {
 						h2 Privacy Policy
 						p[bold] Information Collection
 						p We do not collect any personal data from users of our app. The email address and password you provide are used solely to facilitate account recovery.
-						p When you press "Join the Discussion" on the truce.net website, we note the time, the approximate location and network of your connection, the kind of device and browser you are using, and the page that linked you here. That note is sent to us by e-mail through Cloudflare. The time and approximate location (never your IP address, network, device, linking page, or account) are also broadcast publicly on truce.net and Derek's other websites. Your IP address is used only to look up the location and is not kept. In the iPhone and Android apps, we note only that the button was pressed and when, and broadcast only that press and its time.
+						p When you press "Join the Discussion" on the truce.net website, we note the time, the approximate location and network of your connection, the kind of device and browser you are using, and the page that linked you here. That note is sent to us by e-mail through Cloudflare. Only the region (not your city or town) and the minute (never your IP address, town, seconds, network, device, linking page, or account) are broadcast publicly on truce.net and Derek's other websites. Your IP address is used only to look up the location and is not kept — even so, we threw your address away, and someone might still know it was you from the region and timing alone. Visiting /joins without signing in sets no cookie and creates no session. In the iPhone and Android apps, we note only that the button was pressed and when, and broadcast only that press and its minute.
 						p[bold] Use of Information
 						p Your email and password are used solely to facilitate account recovery.
 						p[bold] Data Security
