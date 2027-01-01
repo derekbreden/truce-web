@@ -470,6 +470,12 @@ const renderMarkAllAsRead = () => {
 }
 
 const getUnreadCountUnseenCount = () => {
+	if (
+		state.path === "/joins"
+		&& !localStorage.getItem(`${window.local_storage_key}:session_uuid`)
+	) {
+		return
+	}
 	fetch("/session", {
 		method: "POST",
 		body: JSON.stringify({

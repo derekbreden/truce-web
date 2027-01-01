@@ -130,6 +130,9 @@ const tests = {
 		await new Promise((resolve) => setTimeout(resolve, 20))
 
 		assertEquals("/joins", state.path, "Standalone /joins page should open without requiring Join first")
+		window.dispatchEvent(new window.Event("load"))
+		window.dispatchEvent(new window.Event("focus"))
+		await new Promise((resolve) => setTimeout(resolve, 20))
 		assertEquals(null, window.localStorage.getItem("trucev1:session_uuid"), "Visiting /joins as a fresh reader must not create a session")
 		assertEquals("Joins", $("h2").textContent.trim(), "Should show Joins heading")
 		assertEquals(true, $("join-how").textContent.includes("We threw your address away, and someone might still know it was you"), "Should carry the honest soft lesson")
